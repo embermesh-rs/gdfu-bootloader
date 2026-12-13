@@ -2,6 +2,12 @@
 
 All notable changes to this project are documented in this file. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release versions use `YYYY.M.K` (candidates `YYYY.M.K-rcN`) and are maintained manually in `VERSION`.
 
+## [Unreleased]
+
+### Changed
+
+- The Companion Bootloader now advertises over BLE as `GDFU 0x` followed by the last 7 hex digits of its BLE address, instead of a SHA-256 tag. For example, address `F0:0D:CA:FE:BE:EF` gives `GDFU 0xAFEBEEF`. The status screen title shows the same name instead of `GFSK DFU PROXY`. The ESP32 proxy uses the same scheme.
+
 ## [2026.12.2] - 2026-12-13
 
 ### Added
