@@ -12,7 +12,7 @@ App ──BLE GATT──▶ ESP32 proxy ──SX1262 GFSK, GDFU v1──▶ nRF5
 |---|---|
 | App ([gdfu](https://github.com/jbrazio/gdfu)) | Target selection, firmware source and package validation, transfer UI, cancel/recovery, offline storage. Speaks only BLE. |
 | Proxy ([gdfu-proxy](https://github.com/jbrazio/gdfu-proxy)) | BLE GATT server, SX1262 radio, target discovery, bounded queue, stop-and-wait RF forwarding, retries and deadlines, LittleFS package cache. Generates session IDs. |
-| Bootloader (this repository) | Target beaconing, GDFU receive state machine, flash erase/write, image validation, activation. Generates target IDs. Based on [OTAFIX](https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX) (Adafruit nRF52 Bootloader lineage); `heltec_t114` (validated) and six other boards (build-only) build GFSK/USB with `GFSK_DFU_TARGET=1`, or stock BLE/USB when unset or `0`. `GFSK_DFU_PROXY=1` (exclusive with the target flag) builds the GDFU Proxy bootloader: the same BLE contract as the ESP32 proxy without the file group, the sender state machine from `gdfu-proxy` ported to C on the SX1262 HAL, runtime profile selection, no UF2 drive. It never touches the local application; USB serial DFU reflashes the board. Credits and licenses: root [README](../README.md#license). |
+| Bootloader (this repository) | Target beaconing, GDFU receive state machine, flash erase/write, image validation, activation. Generates target IDs. Based on [OTAFIX](https://github.com/oltaco/Adafruit_nRF52_Bootloader_OTAFIX) (Adafruit nRF52 Bootloader lineage); `heltec_t114` (validated) and six other boards (build-only) build GFSK/USB with `GFSK_DFU_REPEATER=1`, or stock BLE/USB when unset or `0`. `GFSK_DFU_COMPANION=1` (exclusive with the repeater flag) builds the Companion Bootloader: the same BLE contract as the ESP32 proxy without the file group, the sender state machine from `gdfu-proxy` ported to C on the SX1262 HAL, runtime profile selection, no UF2 drive. It never touches the local application; USB serial DFU reflashes the board. Credits and licenses: root [README](../README.md#license). |
 | `tests/test-vectors.json` | Canonical codec vectors. The app and proxy carry copies; keep them identical. |
 
 Implementation and automated tests are authoritative where prose disagrees.
@@ -51,7 +51,7 @@ Timeouts: DATA ACK 2 s; control frames 10 s; START ACK 15 s; session expiry 30 s
 
 Addresses are for s140 6.1.1 (T114). The application starts at the installed SoftDevice end, read at runtime (`CODE_REGION_1_START`); on s140 7.3.0 boards (XIAO, XIAO Sense, P1) it is `0x00027000`.
 
-DFU writes the application starting at that address (`0x00026000` on T114). An application session never writes the SoftDevice or bootloader regions. A SoftDevice/bootloader session receives into the same bank 0 and erases the application. The MBR copies the new images into place after the reboot.
+DFU writes the application starting at that address (`0x00026000` on T114). An application session never writes the SoftDevice or bootloader regions. A SoftDevice/bootloader session receives into the same bank 0 and erases the application. The MBR copies the new images into place after the reboot. A bootloader-only package (`_nosd.zip`) sent over USB serial DFU is the exception: with a valid application, the bootloader receives it in the free pages after the application, below `DFU_BL_STAGE_END` (`0xD4000` on nRF52840), and the MBR copies it into place. The application is kept. Radio DFU always erases.
 
 ## Failure and recovery
 

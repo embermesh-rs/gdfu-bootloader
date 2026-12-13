@@ -67,7 +67,7 @@
 #include "pstorage.h"
 #include "nrfx_nvmc.h"
 
-#if defined(GFSK_DFU_PROXY) && (GFSK_DFU_PROXY == 1)
+#if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
 #include "ble_proxy.h"
 #include "gdfu_proxy.h"
 #include "nrf_wdt.h"
@@ -144,8 +144,8 @@ enum {
 uint32_t* dbl_reset_mem = ((uint32_t*) DFU_DBL_RESET_MEM);
 
 // true if ble, false if serial
-#if defined(GFSK_DFU_TARGET) && defined(GFSK_DFU_PROXY)
-#error "GFSK_DFU_TARGET and GFSK_DFU_PROXY are exclusive"
+#if defined(GFSK_DFU_REPEATER) && defined(GFSK_DFU_COMPANION)
+#error "GFSK_DFU_REPEATER and GFSK_DFU_COMPANION are exclusive"
 #endif
 
 bool _ota_dfu = false;
@@ -161,10 +161,10 @@ bool is_ota(void) {
 }
 
 static void check_dfu_mode(void);
-#if !defined(GFSK_DFU_TARGET) || (GFSK_DFU_TARGET != 1)
+#if !defined(GFSK_DFU_REPEATER) || (GFSK_DFU_REPEATER != 1)
 static uint32_t ble_stack_init(void);
 #endif
-#if defined(GFSK_DFU_PROXY) && (GFSK_DFU_PROXY == 1)
+#if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
 static void proxy_run(void);
 #endif
 
@@ -179,6 +179,12 @@ static void mbr_init_sd(void) {
 //--------------------------------------------------------------------+
 //
 //--------------------------------------------------------------------+
+#if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
+// Without ghostfat's INFO_UF2.TXT, keep the marker that applications (MeshCore
+// getBootloaderVersion) scan flash for to report the bootloader version.
+const char uf2_version_marker[] = "UF2 Bootloader " UF2_VERSION_BASE "\r\n";
+#endif
+
 int main(void) {
   // Populate Boot Address and MBR Param into MBR if not already
   // MBR_BOOTLOADER_ADDR/MBR_PARAM_PAGE_ADDR are used if available, else UICR registers are used
@@ -311,7 +317,7 @@ static void check_dfu_mode(void) {
 
   // Enter DFU mode accordingly to input
   if (dfu_start || !valid_app) {
-#if defined(GFSK_DFU_TARGET) && (GFSK_DFU_TARGET == 1)
+#if defined(GFSK_DFU_REPEATER) && (GFSK_DFU_REPEATER == 1)
     // USB DFU (serial + UF2/MSC) stays available in every build: double-reset or
     // the serial/UF2 GPREGRET magics select USB instead of the GFSK radio transport.
     bool const usb_dfu = serial_only_dfu || uf2_dfu || double_reset;
@@ -326,20 +332,20 @@ static void check_dfu_mode(void) {
         bootloader_dfu_start(false, 3000, true);
       }
     } else {
-      #ifdef DISPLAY_PIN_SCK
+      #ifdef HAS_DISPLAY
         board_display_init();
         screen_draw_ble();
       #endif
       led_state(STATE_GFSK_ADVERTISING);
       bootloader_dfu_start(true, 0, false);
-      #ifdef DISPLAY_PIN_SCK
+      #ifdef HAS_DISPLAY
         board_display_teardown();
       #endif
     }
     usb_teardown();
-#elif defined(GFSK_DFU_PROXY) && (GFSK_DFU_PROXY == 1)
+#elif defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
     // Same USB recovery paths as the target build. Anything else (DFU button,
-    // no valid app, app-requested OTA) runs the GDFU Proxy until reset.
+    // no valid app, app-requested OTA) runs the Companion Bootloader proxy loop until reset.
     bool const usb_dfu = serial_only_dfu || uf2_dfu || double_reset;
     if (usb_dfu) {
       led_state(STATE_USB_UNMOUNTED);
@@ -354,7 +360,7 @@ static void check_dfu_mode(void) {
     }
 #else
     if (_ota_dfu) {
-      #ifdef DISPLAY_PIN_SCK
+      #ifdef HAS_DISPLAY
         board_display_init();
         screen_draw_ble();
       #endif
@@ -386,7 +392,7 @@ static void check_dfu_mode(void) {
   }
 }
 
-#if !defined(GFSK_DFU_TARGET) || (GFSK_DFU_TARGET != 1)
+#if !defined(GFSK_DFU_REPEATER) || (GFSK_DFU_REPEATER != 1)
 // Initializes the SoftDevice by following SD specs section
 // "Master Boot Record and SoftDevice initializaton procedure"
 static uint32_t ble_stack_init(void) {
@@ -408,7 +414,7 @@ static uint32_t ble_stack_init(void) {
   uint32_t ram_start = (uint32_t) __data_start__;
 
   ble_cfg_t blecfg;
-#if defined(GFSK_DFU_PROXY) && (GFSK_DFU_PROXY == 1)
+#if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
   varclr(&blecfg);
   blecfg.common_cfg.vs_uuid_cfg.vs_uuid_count = 9;
   APP_ERROR_CHECK(sd_ble_cfg_set(BLE_COMMON_CFG_VS_UUID, &blecfg, ram_start));
@@ -469,9 +475,9 @@ void assert_nrf_callback(uint16_t line_num, uint8_t const* p_file_name) {
   app_error_fault_handler(0xDEADBEEF, 0, 0);
 }
 
-#if defined(GFSK_DFU_PROXY) && (GFSK_DFU_PROXY == 1)
+#if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
 //--------------------------------------------------------------------+
-// GDFU Proxy mode
+// Companion Bootloader mode
 //--------------------------------------------------------------------+
 uint64_t gdfu_proxy_random_u64(void) {
   uint8_t bytes[8] = { 0 };
@@ -486,7 +492,7 @@ uint64_t gdfu_proxy_random_u64(void) {
 }
 
 static void proxy_run(void) {
-  #ifdef DISPLAY_PIN_SCK
+  #ifdef HAS_DISPLAY
     board_display_init();
   #endif
   led_state(STATE_GFSK_ADVERTISING);
@@ -508,7 +514,7 @@ static void proxy_run(void) {
       led_state(connected ? STATE_BLE_CONNECTED : STATE_GFSK_ADVERTISING);
       was_connected = connected;
     }
-  #ifdef DISPLAY_PIN_SCK
+  #ifdef HAS_DISPLAY
     screen_proxy_tick(board_millis());
   #endif
   }
@@ -548,7 +554,7 @@ uint32_t proc_ble(void) {
         break;
     }
 
-#if !defined(GFSK_DFU_TARGET) || (GFSK_DFU_TARGET != 1)
+#if !defined(GFSK_DFU_REPEATER) || (GFSK_DFU_REPEATER != 1)
     // from dfu_transport_ble, or ble_proxy.c in the proxy build
     extern void ble_evt_dispatch(ble_evt_t* p_ble_evt);
     ble_evt_dispatch(evt);

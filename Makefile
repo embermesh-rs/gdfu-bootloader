@@ -49,13 +49,13 @@ BUILD_VERSION := $(BUILD_VERSION)
 GIT_SUBMODULE_VERSIONS :=
 BOOTLOADER_VERSION := $(BUILD_VERSION)
 
-ifdef GFSK_DFU_ENABLED
-$(error GFSK_DFU_ENABLED was renamed: use GFSK_DFU_TARGET=1 (target) or GFSK_DFU_PROXY=1 (proxy))
+ifneq ($(GFSK_DFU_ENABLED)$(GFSK_DFU_TARGET)$(GFSK_DFU_PROXY),)
+$(error GFSK_DFU_ENABLED, GFSK_DFU_TARGET and GFSK_DFU_PROXY were renamed: use GFSK_DFU_REPEATER=1 or GFSK_DFU_COMPANION=1)
 endif
-ifeq ($(GFSK_DFU_TARGET)$(GFSK_DFU_PROXY),11)
-$(error GFSK_DFU_TARGET and GFSK_DFU_PROXY are exclusive)
+ifeq ($(GFSK_DFU_REPEATER)$(GFSK_DFU_COMPANION),11)
+$(error GFSK_DFU_REPEATER and GFSK_DFU_COMPANION are exclusive)
 endif
-GFSK_DFU = $(if $(filter 1,$(GFSK_DFU_TARGET)$(GFSK_DFU_PROXY)),1)
+GFSK_DFU = $(if $(filter 1,$(GFSK_DFU_REPEATER)$(GFSK_DFU_COMPANION)),1)
 
 ifeq ($(GFSK_DFU),1)
 # Shared by target and proxy: SX1262 HAL, SPIM, direct-NVMC USB DFU path.
@@ -66,11 +66,11 @@ endif
 # compiled file name
 GDFU_PROFILE ?= 1
 GDFU_FREQUENCY = $(word $(GDFU_PROFILE),433 868 915)
-ifeq ($(GFSK_DFU_PROXY),1)
+ifeq ($(GFSK_DFU_COMPANION),1)
 # The proxy selects its profile at runtime: one image per board.
-OUT_NAME = proxy-$(BOARD)-$(BUILD_VERSION)
+OUT_NAME = $(BOARD)_companion-$(BUILD_VERSION)
 else
-OUT_NAME = $(BOARD)_bootloader-$(BUILD_VERSION)$(if $(filter 1,$(GFSK_DFU_TARGET)),_$(GDFU_FREQUENCY))
+OUT_NAME = $(BOARD)_repeater-$(BUILD_VERSION)$(if $(filter 1,$(GFSK_DFU_REPEATER)),_$(GDFU_FREQUENCY))
 endif
 
 # merged file = compiled + sd
@@ -128,10 +128,10 @@ GDB_BMP = $(GDB) -ex 'target extended-remote $(BMP_PORT)' -ex 'monitor swdp_scan
 # Build directory
 BUILD = _build/build-$(BOARD)
 # Make doesn't track CFLAGS; keep GFSK and stock objects apart.
-ifeq ($(GFSK_DFU_TARGET),1)
+ifeq ($(GFSK_DFU_REPEATER),1)
 BUILD := $(BUILD)-gfsk
 endif
-ifeq ($(GFSK_DFU_PROXY),1)
+ifeq ($(GFSK_DFU_COMPANION),1)
 BUILD := $(BUILD)-proxy
 else ifneq ($(GDFU_PROFILE),)
 BUILD := $(BUILD)-profile$(GDFU_PROFILE)
@@ -185,14 +185,15 @@ C_SRC += src/radio/gdfu_frame.c \
          src/radio/gdfu_radio_port_nrf.c \
          $(NRFX_PATH)/drivers/src/nrfx_spim.c
 endif
-ifeq ($(GFSK_DFU_TARGET),1)
+ifeq ($(GFSK_DFU_REPEATER),1)
 C_SRC += src/radio/gdfu_state.c \
          src/radio/dfu_transport_radio.c
 endif
-ifeq ($(GFSK_DFU_PROXY),1)
+ifeq ($(GFSK_DFU_COMPANION),1)
 C_SRC += src/proxy/gdfu_proxy_state.c \
          src/proxy/gdfu_proxy.c \
-         src/proxy/ble_proxy.c
+         src/proxy/ble_proxy.c \
+         src/proxy/ble_name.c
 IPATH += src/proxy
 endif
 
@@ -242,7 +243,7 @@ else
 # pinconfig is required for 840 for CF2
 C_SRC += src/boards/$(BOARD)/pinconfig.c
 
-# USB Application ( CDC serial DFU, plus MSC + UF2 drive unless the proxy build )
+# USB Application ( CDC serial DFU, plus MSC + UF2 drive unless the Companion Bootloader build )
 C_SRC += \
 	src/usb/usb_desc.c \
 	src/usb/usb.c
@@ -256,9 +257,10 @@ C_SRC += \
 	$(TUSB_PATH)/class/cdc/cdc_device.c \
 	$(TUSB_PATH)/tusb.c
 
-# The proxy image has no room for the UF2 drive; USB serial DFU stays.
-ifeq ($(GFSK_DFU_PROXY),1)
+# The Companion Bootloader image has no room for the UF2 drive; USB serial DFU stays.
+ifeq ($(GFSK_DFU_COMPANION),1)
 CFLAGS += -DUSB_MSC_UF2=0
+LDFLAGS += -Wl,--undefined=uf2_version_marker
 else
 C_SRC += \
 	src/usb/msc_uf2.c \
@@ -465,7 +467,7 @@ elf: $(BUILD)/$(OUT_NAME).out
 zip: $(BUILD)/$(MERGED_FILE).zip
 
 # default target to build
-all: $(BUILD)/$(OUT_NAME).out $(BUILD)/$(OUT_NAME)_nosd.hex $(BUILD)/update-$(OUT_NAME)_nosd.uf2 $(BUILD)/$(MERGED_FILE).hex $(BUILD)/$(MERGED_FILE).zip
+all: $(BUILD)/$(OUT_NAME).out $(BUILD)/$(OUT_NAME)_nosd.hex $(BUILD)/update-$(OUT_NAME)_nosd.uf2 $(BUILD)/$(MERGED_FILE).hex $(BUILD)/$(MERGED_FILE).zip $(BUILD)/$(OUT_NAME)_nosd.zip
 
 # Print out the value of a make variable.
 # https://stackoverflow.com/questions/16467718/how-to-print-out-a-variable-in-makefile
@@ -528,6 +530,10 @@ $(BUILD)/$(MERGED_FILE).hex: $(BUILD)/$(OUT_NAME).hex
 $(BUILD)/$(MERGED_FILE).zip: $(BUILD)/$(OUT_NAME).hex
 	@$(NRFUTIL) dfu genpkg --dev-type 0x0052 --dev-revision $(DFU_DEV_REV) --bootloader $< --softdevice $(SD_HEX) $@
 
+# Bootloader-only pkg zip: USB DFU stages it after the application and keeps it
+$(BUILD)/$(OUT_NAME)_nosd.zip: $(BUILD)/$(OUT_NAME).hex
+	@$(NRFUTIL) dfu genpkg --dev-type 0x0052 --dev-revision $(DFU_DEV_REV) --bootloader $< $@
+
 #-------------- Artifacts --------------
 $(BIN):
 	@$(MKDIR) -p $@
@@ -536,6 +542,7 @@ copy-artifact: $(BIN)
 	@$(CP) $(BUILD)/update-$(OUT_NAME)_nosd.uf2 $(BIN)
 	@$(CP) $(BUILD)/$(MERGED_FILE).hex $(BIN)
 	@$(CP) $(BUILD)/$(MERGED_FILE).zip $(BIN)
+	@$(CP) $(BUILD)/$(OUT_NAME)_nosd.zip $(BIN)
 
 #--------------------------------------
 # Flash Target

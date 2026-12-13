@@ -30,43 +30,58 @@ class BootloaderMakeTests(unittest.TestCase):
     def test_radio_profile_artifact_names(self) -> None:
         for profile, frequency in ((1, 433), (2, 868), (3, 915)):
             with self.subTest(profile=profile):
-                output = self.make_dry_run("GFSK_DFU_TARGET=1", f"GDFU_PROFILE={profile}", "BUILD_VERSION=gdfu-abcdef1")
-                self.assertIn(f"heltec_t114_bootloader-gdfu-abcdef1_{frequency}.out", output)
+                output = self.make_dry_run("GFSK_DFU_REPEATER=1", f"GDFU_PROFILE={profile}", "BUILD_VERSION=gdfu-abcdef1")
+                self.assertIn(f"heltec_t114_repeater-gdfu-abcdef1_{frequency}.out", output)
                 merged = subprocess.check_output(
-                    ["make", "-Bn", "BOARD=heltec_t114", "GFSK_DFU_TARGET=1", f"GDFU_PROFILE={profile}",
+                    ["make", "-Bn", "BOARD=heltec_t114", "GFSK_DFU_REPEATER=1", f"GDFU_PROFILE={profile}",
                      "BUILD_VERSION=gdfu-abcdef1", "copy-artifact"],
                     cwd=Path(__file__).parents[1], text=True,
                 )
-                self.assertIn(f"heltec_t114_bootloader-gdfu-abcdef1_{frequency}_s140_6.1.1.hex", merged)
+                self.assertIn(f"heltec_t114_repeater-gdfu-abcdef1_{frequency}_s140_6.1.1.hex", merged)
+
+    def test_repeater_and_companion_ship_nosd_and_s140_files(self) -> None:
+        for flags, name in (
+            (["GFSK_DFU_REPEATER=1", "GDFU_PROFILE=1"], "heltec_t114_repeater-gdfu-abcdef1_433"),
+            (["GFSK_DFU_COMPANION=1"], "heltec_t114_companion-gdfu-abcdef1"),
+        ):
+            with self.subTest(name=name):
+                output = subprocess.check_output(
+                    ["make", "-Bn", "BOARD=heltec_t114", *flags, "BUILD_VERSION=gdfu-abcdef1", "copy-artifact"],
+                    cwd=Path(__file__).parents[1], text=True,
+                )
+                for artifact in (f"update-{name}_nosd.uf2", f"{name}_nosd.zip",
+                                 f"{name}_s140_6.1.1.hex", f"{name}_s140_6.1.1.zip"):
+                    self.assertIn(f"/{artifact} ", output)
 
     def test_target_and_proxy_flags_are_exclusive(self) -> None:
         result = subprocess.run(
-            ["make", "-Bn", "BOARD=heltec_t114", "GFSK_DFU_TARGET=1", "GFSK_DFU_PROXY=1", "elf"],
+            ["make", "-Bn", "BOARD=heltec_t114", "GFSK_DFU_REPEATER=1", "GFSK_DFU_COMPANION=1", "elf"],
             cwd=Path(__file__).parents[1], text=True, capture_output=True,
         )
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn("GFSK_DFU_TARGET and GFSK_DFU_PROXY are exclusive", result.stderr)
+        self.assertIn("GFSK_DFU_REPEATER and GFSK_DFU_COMPANION are exclusive", result.stderr)
 
     def test_obsolete_flag_is_rejected(self) -> None:
-        result = subprocess.run(
-            ["make", "-Bn", "BOARD=heltec_t114", "GFSK_DFU_ENABLED=1", "elf"],
-            cwd=Path(__file__).parents[1], text=True, capture_output=True,
-        )
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn("GFSK_DFU_ENABLED was renamed", result.stderr)
+        for flag in ("GFSK_DFU_ENABLED", "GFSK_DFU_TARGET", "GFSK_DFU_PROXY"):
+            result = subprocess.run(
+                ["make", "-Bn", "BOARD=heltec_t114", f"{flag}=1", "elf"],
+                cwd=Path(__file__).parents[1], text=True, capture_output=True,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("GFSK_DFU_PROXY were renamed", result.stderr)
 
     def test_proxy_artifact_name_has_no_frequency_suffix(self) -> None:
         for profile in (None, 1, 2, 3):
             with self.subTest(profile=profile):
                 extra = [] if profile is None else [f"GDFU_PROFILE={profile}"]
-                output = self.make_dry_run("GFSK_DFU_PROXY=1", *extra, "BUILD_VERSION=2026.11.3")
-                self.assertIn("proxy-heltec_t114-2026.11.3.out", output)
+                output = self.make_dry_run("GFSK_DFU_COMPANION=1", *extra, "BUILD_VERSION=2026.11.3")
+                self.assertIn("heltec_t114_companion-2026.11.3.out", output)
                 self.assertNotIn("_433", output)
-                self.assertIn("-DGFSK_DFU_PROXY=1", output)
-                self.assertNotIn("-DGFSK_DFU_TARGET", output)
+                self.assertIn("-DGFSK_DFU_COMPANION=1", output)
+                self.assertNotIn("-DGFSK_DFU_REPEATER", output)
 
     def test_proxy_build_links_proxy_sources_only(self) -> None:
-        output = self.make_dry_run("GFSK_DFU_PROXY=1")
+        output = self.make_dry_run("GFSK_DFU_COMPANION=1")
 
         self.assertIn("gdfu_radio_hal.c", output)
         self.assertIn("nrfx_spim.c", output)
@@ -85,7 +100,7 @@ class BootloaderMakeTests(unittest.TestCase):
         self.assertIn("-DUSB_MSC_UF2=0", output)
 
     def test_target_and_stock_keep_uf2_drive(self) -> None:
-        for flags in ((), ("GFSK_DFU_TARGET=1",)):
+        for flags in ((), ("GFSK_DFU_REPEATER=1",)):
             with self.subTest(flags=flags):
                 output = self.make_dry_run(*flags)
                 self.assertIn("msc_device.c", output)
@@ -95,7 +110,7 @@ class BootloaderMakeTests(unittest.TestCase):
     def test_stock_build_omits_proxy_sources(self) -> None:
         output = self.make_dry_run()
         self.assertNotIn("src/proxy/", output)
-        self.assertNotIn("-DGFSK_DFU_PROXY", output)
+        self.assertNotIn("-DGFSK_DFU_COMPANION", output)
 
     def test_warning_exemptions_are_probed_not_hardcoded(self) -> None:
         root = Path(__file__).parents[1]
@@ -115,7 +130,7 @@ class BootloaderMakeTests(unittest.TestCase):
         self.assertIn("-DUF2_VERSION_BASE='\"20", output)
 
     def test_release_candidate_numeric_version_ignores_rc_suffix(self) -> None:
-        output = self.make_dry_run("CALVER_VERSION=2026.11.1-rc2", "BUILD_VERSION=2026.11.1-rc2-abcdef1", "GFSK_DFU_TARGET=1")
+        output = self.make_dry_run("CALVER_VERSION=2026.11.1-rc2", "BUILD_VERSION=2026.11.1-rc2-abcdef1", "GFSK_DFU_REPEATER=1")
 
         self.assertIn("-DMK_BOOTLOADER_VERSION='(2026 << 16) + (11 << 8) + 1'", output)
         self.assertIn("-DUF2_VERSION_BASE='\"gdfu-2026.11.1-rc2-abcdef1\"'", output)
@@ -149,45 +164,52 @@ class BootloaderMakeTests(unittest.TestCase):
         self.assertNotIn("dfu_transport_radio.c", output)
         self.assertNotIn("gdfu_radio_hal.c", output)
         self.assertNotIn("nrfx_spim.c", output)
-        self.assertNotIn("-DGFSK_DFU_TARGET", output)
+        self.assertNotIn("-DGFSK_DFU_REPEATER", output)
 
     def test_t114_gfsk_transport_requires_explicit_one(self) -> None:
-        output = self.make_dry_run("GFSK_DFU_TARGET=1")
+        output = self.make_dry_run("GFSK_DFU_REPEATER=1")
 
         self.assertIn("dfu_transport_radio.c", output)
         self.assertIn("gdfu_radio_hal.c", output)
         self.assertIn("nrfx_spim.c", output)
         self.assertNotIn("dfu_transport_ble.c", output)
-        self.assertIn("-DGFSK_DFU_TARGET=1", output)
+        self.assertIn("-DGFSK_DFU_REPEATER=1", output)
 
     def test_gfsk_bootloader_version_has_gdfu_prefix(self) -> None:
-        output = self.make_dry_run("GFSK_DFU_TARGET=1")
+        output = self.make_dry_run("GFSK_DFU_REPEATER=1")
 
         self.assertIn("-DUF2_VERSION_BASE='\"gdfu-", output)
         self.assertIn("-DUF2_VERSION='\"gdfu-", output)
         self.assertIn("-DBLEDIS_FW_VERSION='\"gdfu-", output)
 
+    def test_companion_keeps_uf2_version_marker(self) -> None:
+        # No ghostfat in the companion image: main.c's marker must survive -gc-sections (MeshCore bootloader.ver).
+        output = self.make_dry_run("GFSK_DFU_COMPANION=1")
+
+        self.assertNotIn("ghostfat.c", output)
+        self.assertIn("--undefined=uf2_version_marker", output)
+
     def test_t114_zero_selects_stock_ble_transport(self) -> None:
-        output = self.make_dry_run("GFSK_DFU_TARGET=0")
+        output = self.make_dry_run("GFSK_DFU_REPEATER=0")
 
         self.assertIn("dfu_transport_ble.c", output)
         self.assertNotIn("dfu_transport_radio.c", output)
         self.assertNotIn("gdfu_radio_hal.c", output)
         self.assertNotIn("nrfx_spim.c", output)
-        self.assertNotIn("-DGFSK_DFU_TARGET", output)
+        self.assertNotIn("-DGFSK_DFU_REPEATER", output)
 
     def test_every_gfsk_board_selects_one_transport_by_exact_value(self) -> None:
         for board in GFSK_BOARDS:
             for value in (None, "0", "1"):
                 with self.subTest(board=board, value=value):
-                    output = self.make_dry_run(*([] if value is None else [f"GFSK_DFU_TARGET={value}"]), board=board)
+                    output = self.make_dry_run(*([] if value is None else [f"GFSK_DFU_REPEATER={value}"]), board=board)
                     gfsk = value == "1"
                     self.assertEqual("dfu_transport_radio.c" in output, gfsk)
                     self.assertEqual("gdfu_radio_hal.c" in output, gfsk)
                     self.assertEqual("nrfx_spim.c" in output, gfsk)
                     self.assertEqual("dfu_transport_ble.c" in output, not gfsk)
-                    self.assertEqual("-DGFSK_DFU_TARGET=1" in output, gfsk)
-                    self.assertNotIn("-DGFSK_DFU_TARGET=0", output)
+                    self.assertEqual("-DGFSK_DFU_REPEATER=1" in output, gfsk)
+                    self.assertNotIn("-DGFSK_DFU_REPEATER=0", output)
 
     def test_every_gfsk_board_defines_sx1262_pins(self) -> None:
         boards = Path(__file__).parents[1] / "src/boards"
@@ -204,7 +226,7 @@ class BootloaderMakeTests(unittest.TestCase):
             if cmake.exists():
                 with self.subTest(board=board):
                     text = cmake.read_text()
-                    self.assertIn('if (GFSK_DFU_TARGET STREQUAL "1")', text)
+                    self.assertIn('if (GFSK_DFU_REPEATER STREQUAL "1")', text)
 
     def test_gfsk_guards_test_feature_value(self) -> None:
         root = Path(__file__).parents[1]
@@ -220,8 +242,8 @@ class BootloaderMakeTests(unittest.TestCase):
         for path in guarded_files:
             with self.subTest(path=path.relative_to(root)):
                 source = path.read_text()
-                self.assertNotIn("#ifdef GFSK_DFU_TARGET", source)
-                self.assertNotIn("#ifndef GFSK_DFU_TARGET", source)
+                self.assertNotIn("#ifdef GFSK_DFU_REPEATER", source)
+                self.assertNotIn("#ifndef GFSK_DFU_REPEATER", source)
 
 
 if __name__ == "__main__":

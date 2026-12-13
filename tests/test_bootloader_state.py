@@ -64,6 +64,11 @@ class BootloaderStateTests(unittest.TestCase):
                    radio / "gdfu_frame.c", radio / "gdfu_radio_profile.c"]
         self._run_c(sources)
 
+    def test_companion_ble_name_hashes_the_address(self) -> None:
+        """Catches the Companion Bootloader name drifting from the ESP32 proxy and the app."""
+        proxy = Path(__file__).parents[1] / "src" / "proxy"
+        self._run_c([Path(__file__).parent / "test_ble_name.c", proxy / "ble_name.c"])
+
     def _run_c(self, sources) -> None:
         root = Path(__file__).parents[1]
         with tempfile.TemporaryDirectory() as output:
