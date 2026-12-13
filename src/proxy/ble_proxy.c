@@ -52,7 +52,7 @@ static uint16_t s_service_handle;
 static uint16_t s_conn_handle = BLE_CONN_HANDLE_INVALID;
 static uint8_t s_adv_handle = BLE_GAP_ADV_SET_HANDLE_NOT_SET;
 static bool s_advertising;
-static char s_name[BLE_NAME_SIZE]; // "GDFU 0x<tag>", filled in at init
+static char s_name[BLE_NAME_SIZE]; // "GDFU 0xCDDEEFF", filled in at init
 static uint8_t s_adv_buf[BLE_GAP_ADV_SET_DATA_SIZE_MAX];
 static uint8_t s_value_buf[GDFU_PROXY_DISCOVERY_MAX_LEN];
 
@@ -197,7 +197,7 @@ uint32_t ble_proxy_init(void)
   addr.addr[0] += 1;
   APP_ERROR_CHECK(sd_ble_gap_addr_set(&addr));
 
-  // "GDFU 0x<tag>", hashed from the advertised address, MSB first
+  // "GDFU 0xCDDEEFF" from the advertised address, MSB first
   uint8_t addr_msb_first[6];
   for (int i = 0; i < 6; ++i) addr_msb_first[i] = addr.addr[5 - i];
   ble_name_format(s_name, addr_msb_first);
@@ -220,6 +220,11 @@ uint32_t ble_proxy_init(void)
 
   advertising_start();
   return NRF_SUCCESS;
+}
+
+const char *ble_proxy_name(void)
+{
+  return s_name;
 }
 
 bool ble_proxy_connected(void)

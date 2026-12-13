@@ -351,6 +351,7 @@ void screen_draw_ble(void) {
 }
 
 #if defined(GFSK_DFU_COMPANION) && (GFSK_DFU_COMPANION == 1)
+#include "ble_proxy.h"
 #include "gdfu_proxy.h"
 #include "screen_proxy_logic.h"
 
@@ -419,7 +420,7 @@ static void draw_proxy_page(const gdfu_proxy_status_t* st) {
   char* p;
   drawBar(0, DISPLAY_HEIGHT, PROXY_BODY_COLOR);
   drawBar(PROXY_BAND_Y, PROXY_BAND_H, PROXY_BAND_COLOR);
-  print_centered(PROXY_TITLE_Y, COLOR_BLACK, "GFSK DFU PROXY", PROXY_SCALE);
+  print_centered(PROXY_TITLE_Y, COLOR_BLACK, ble_proxy_name(), PROXY_SCALE);
 
   p = line;
   if (st->last_error) {
