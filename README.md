@@ -91,7 +91,7 @@ make BOARD=heltec_t114 GFSK_DFU_REPEATER=1 GDFU_PROFILE=2 all
 
 ### Companion Bootloader
 
-`GFSK_DFU_COMPANION=1` builds the Companion Bootloader instead of the repeater (target) one. The two flags are exclusive. Hold the DFU button while resetting and the board advertises as `GFSK DFU PROXY`, with the same BLE service as the ESP32 proxy; connect from the GDFU app and pick the target and radio profile there. The profile is not compiled in: one `<board>_companion-<version>` image covers 433, 868 and 915 MHz, but the board's antenna and RF front end still decide which bands work. A plain reset runs the installed application as usual.
+`GFSK_DFU_COMPANION=1` builds the Companion Bootloader instead of the repeater (target) one. The two flags are exclusive. Hold the DFU button while resetting and the board advertises as `GDFU 0x<tag>`, where `<tag>` is the first 7 hex digits of the SHA-256 of its BLE address, with the same BLE service as the ESP32 proxy; connect from the GDFU app and pick the target and radio profile there. The profile is not compiled in: one `<board>_companion-<version>` image covers 433, 868 and 915 MHz, but the board's antenna and RF front end still decide which bands work. A plain reset runs the installed application as usual.
 
 What the Companion Bootloader image does not have: file storage (the app shows no storage page), the UF2 drive (flash the board over SWD or with `adafruit-nrfutil` over USB serial), and the target receive path. Double reset or the serial `GPREGRET` magic still enters USB DFU to reflash the board. Boards with a screen show the companion state, selected target, frequency, queue depth and update progress.
 

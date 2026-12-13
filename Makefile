@@ -192,7 +192,8 @@ endif
 ifeq ($(GFSK_DFU_COMPANION),1)
 C_SRC += src/proxy/gdfu_proxy_state.c \
          src/proxy/gdfu_proxy.c \
-         src/proxy/ble_proxy.c
+         src/proxy/ble_proxy.c \
+         src/proxy/ble_name.c
 IPATH += src/proxy
 endif
 
