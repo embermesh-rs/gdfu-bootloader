@@ -2,6 +2,7 @@
 // (gdfu-proxy/docs/PROTOCOL_BLE.md). The file-management group 0040–0043 is
 // not registered; the app treats its absence as "no storage".
 #include "ble_proxy.h"
+#include "ble_name.h"
 
 #include <string.h>
 
@@ -51,7 +52,7 @@ static uint16_t s_service_handle;
 static uint16_t s_conn_handle = BLE_CONN_HANDLE_INVALID;
 static uint8_t s_adv_handle = BLE_GAP_ADV_SET_HANDLE_NOT_SET;
 static bool s_advertising;
-static char s_name[] = "GDFU 0x000000000000"; // MAC filled in at init
+static char s_name[BLE_NAME_SIZE]; // "GDFU 0x<tag>", filled in at init
 static uint8_t s_adv_buf[BLE_GAP_ADV_SET_DATA_SIZE_MAX];
 static uint8_t s_value_buf[GDFU_PROXY_DISCOVERY_MAX_LEN];
 
@@ -196,12 +197,10 @@ uint32_t ble_proxy_init(void)
   addr.addr[0] += 1;
   APP_ERROR_CHECK(sd_ble_gap_addr_set(&addr));
 
-  // "GDFU 0x<advertised address, MSB first>"
-  static const char hex[] = "0123456789ABCDEF";
-  for (int i = 0; i < 6; ++i) {
-    s_name[7 + 2 * i] = hex[addr.addr[5 - i] >> 4];
-    s_name[8 + 2 * i] = hex[addr.addr[5 - i] & 0xF];
-  }
+  // "GDFU 0x<tag>", hashed from the advertised address, MSB first
+  uint8_t addr_msb_first[6];
+  for (int i = 0; i < 6; ++i) addr_msb_first[i] = addr.addr[5 - i];
+  ble_name_format(s_name, addr_msb_first);
   ble_gap_conn_sec_mode_t sec_mode;
   BLE_GAP_CONN_SEC_MODE_SET_OPEN(&sec_mode);
   APP_ERROR_CHECK(sd_ble_gap_device_name_set(&sec_mode, (const uint8_t *) s_name, strlen(s_name)));
