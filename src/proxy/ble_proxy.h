@@ -10,5 +10,7 @@ uint32_t ble_proxy_init(void);
 // Flushes pending notifications; call from the main loop.
 void ble_proxy_poll(void);
 bool ble_proxy_connected(void);
+// Advertised name and screen title, "GDFU 0xCDDEEFF"; empty before ble_proxy_init.
+const char *ble_proxy_name(void);
 
 #endif
