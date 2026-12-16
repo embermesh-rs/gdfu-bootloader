@@ -106,8 +106,6 @@ The `BEACON` payload carries this ID. Each board sets `GDFU_BOARD_ID` in `src/bo
 | 8 | `wio_tracker_l1` |
 | 9 | `heltec_v3` |
 
-ID 9 is reserved. `heltec_v3` is the ESP32-S3 Heltec WiFi LoRa 32 V3. It runs the `gdfu-proxy` firmware, not this bootloader, so it never sends a `BEACON`.
-
 ## Sessions, sequence, and offset rules
 
 - `START` is accepted only while the target is advertising, only for the current target ID and the compiled profile, and only with a nonzero session ID. A wrong profile answers `NACK` 2; a `START` while another session is still open answers `NACK` 14 (a retried `START` for the already-open session is re-ACKed instead). Frames of any type for another target ID are dropped silently. A `START` received while advertising first resets the single-bank DFU core, so a stale half-written session cannot corrupt the fresh one.
