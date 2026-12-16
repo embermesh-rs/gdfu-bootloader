@@ -104,8 +104,9 @@ The `BEACON` payload carries this ID. Each board sets `GDFU_BOARD_ID` in `src/bo
 | 6 | `xiao_nrf52840_ble` |
 | 7 | `xiao_nrf52840_ble_sense` |
 | 8 | `wio_tracker_l1` |
+| 9 | `heltec_v3` |
 
-ID 8 is reserved. `wio_tracker_l1` builds only the companion proxy for now, so it never sends a `BEACON`.
+IDs 8 and 9 are reserved. `wio_tracker_l1` builds only the companion proxy for now, so it never sends a `BEACON`. `heltec_v3` is the ESP32-S3 Heltec WiFi LoRa 32 V3. It runs the `gdfu-proxy` firmware, not this bootloader, so it never sends a `BEACON` either.
 
 ## Sessions, sequence, and offset rules
 
