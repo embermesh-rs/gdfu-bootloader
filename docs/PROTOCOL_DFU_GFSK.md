@@ -106,7 +106,7 @@ The `BEACON` payload carries this ID. Each board sets `GDFU_BOARD_ID` in `src/bo
 | 8 | `wio_tracker_l1` |
 | 9 | `heltec_v3` |
 
-IDs 8 and 9 are reserved. `wio_tracker_l1` builds only the companion proxy for now, so it never sends a `BEACON`. `heltec_v3` is the ESP32-S3 Heltec WiFi LoRa 32 V3. It runs the `gdfu-proxy` firmware, not this bootloader, so it never sends a `BEACON` either.
+ID 9 is reserved. `heltec_v3` is the ESP32-S3 Heltec WiFi LoRa 32 V3. It runs the `gdfu-proxy` firmware, not this bootloader, so it never sends a `BEACON`.
 
 ## Sessions, sequence, and offset rules
 
