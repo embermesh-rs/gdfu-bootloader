@@ -25,9 +25,21 @@
 #include <stdint.h>
 #include "bootloader_types.h"
 #include <dfu_types.h>
+#include "nrf_wdt.h"
 
 /** GPREGRET magic: boot straight into the application, skipping DFU and the double-reset delay. */
 #define DFU_MAGIC_SKIP 0x6d
+
+/** Reloads every WDT channel if the app started the watchdog: it cannot be stopped and survives
+ *  a soft reset into the bootloader, so a bootloader loop that blocks must feed it like
+ *  wait_for_events() does. */
+static inline void bootloader_wdt_feed(void)
+{
+  if (nrf_wdt_started(NRF_WDT))
+  {
+    for (uint8_t i = 0; i < 8; i++) nrf_wdt_reload_request_set(NRF_WDT, (nrf_wdt_rr_register_t) i);
+  }
+}
 
 /**@brief Function for initializing the Bootloader.
  * 

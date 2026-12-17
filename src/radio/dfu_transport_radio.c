@@ -192,6 +192,7 @@ static void finish_ack_window(const gdfu_frame_t *finish, uint32_t confirmed_off
   uint32_t remaining_ms = GDFU_FINISH_ACK_WINDOW_MS;
   while (remaining_ms > 0u)
   {
+    bootloader_wdt_feed();
     uint8_t rx_raw[GDFU_MAX_FRAME_SIZE];
     size_t rx_len = 0;
     uint32_t const started_ms = board_millis();
@@ -277,6 +278,8 @@ uint32_t dfu_transport_radio_update_start(void)
   bool led_advertising = true; // main.c set STATE_GFSK_ADVERTISING before entry
   while (!m_done)
   {
+    // Each pass blocks at most one receive window (5 s beacon, 2 s data).
+    bootloader_wdt_feed();
     bool const advertising = (m_session.state == GDFU_STATE_ADVERTISING);
     if (advertising && !upload_attempted &&
         (board_millis() - entered_ms) >= GDFU_IDLE_TIMEOUT_MS &&

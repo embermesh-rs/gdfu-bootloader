@@ -118,6 +118,7 @@ static void dfu_prepare_func_app_erase(uint32_t image_size)
     for ( uint32_t i = 0; i < dfu_image_page_count; i++ )
     {
         uint32_t const addr = m_storage_handle_app.block_id + i * CODE_PAGE_SIZE;
+        bootloader_wdt_feed(); // up to ~17 s for a full-size image
         if ( nrfx_nvmc_page_erase(addr) != NRFX_SUCCESS )
         {
             m_dfu_state = DFU_STATE_INIT_ERROR;
