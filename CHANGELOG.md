@@ -1,6 +1,14 @@
 # Changelog
 
-All notable changes to this project are documented in this file. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release versions use `YYYY.M.K` (candidates `YYYY.M.K-rcN`) and are maintained manually in `VERSION`.
+All notable changes to this project are documented in this file. Format inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Release versions use `YYYY.M.K` (candidates `YYYY.M.K-rcN`) and are maintained manually in `VERSION`. EmberMesh builds add `-emN` to the release they are based on.
+
+## [2026.12.3-em1] - 2026-12-22
+
+EmberMesh build of 2026.12.3, for the EmberMesh releases and web flasher.
+
+### Fixed
+
+- A radio update no longer dies partway on firmware that leaves its watchdog running, such as EmberMesh. The bootloader now feeds a running watchdog while it waits for and receives a radio update, so a transfer completes in one go, and a node with no sender waits the full 10 minutes before it starts its firmware again.
 
 ## [2026.12.3] - 2026-12-13
 

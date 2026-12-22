@@ -56,12 +56,13 @@ class BuildVersionTests(unittest.TestCase):
             self.assertEqual(build_version(root, stamp, 'dev'), f'{stamp}-{sha}')
             self.assertEqual(build_version(root, '2026.11.1-rc2', 'dev'), f'2026.11.1-rc2-{sha}')
             self.assertEqual(build_version(root, '2026.11.1-rc2', 'master'), '2026.11.1-rc2')
+            self.assertEqual(build_version(root, '2026.11.1-em1', 'HEAD'), '2026.11.1-em1')
             self.assertEqual(build_version(root, stamp, 'master'), stamp)
             git('checkout', '-qb', 'master')
             self.assertEqual(build_version(root, stamp), stamp)
             (root / 'source').write_text('dirty production')
             self.assertEqual(build_version(root, stamp), stamp + '-dirty')
-            for invalid in ['abc', '2026.11', '2026.11.1+42', '2026.11.1-dirty', '2026.11.1-rc', 'gdfu-2026.11.1']:
+            for invalid in ['abc', '2026.11', '2026.11.1+42', '2026.11.1-dirty', '2026.11.1-rc', '2026.11.1-em', 'gdfu-2026.11.1']:
                 with self.assertRaises(ValueError):
                     build_version(root, invalid)
 
