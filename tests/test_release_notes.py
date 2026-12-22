@@ -40,6 +40,7 @@ class ReleaseNotesTest(unittest.TestCase):
 
     def test_stable_accepts_release_candidate_section(self):
         self.assertEqual(release_notes("## [2026.11.1-rc2]\n\nRC.\n", "2026.11.1-rc2"), ("RC.\n", False))
+        self.assertEqual(release_notes("## [2026.11.1-em1]\n\nEM.\n", "2026.11.1-em1"), ("EM.\n", False))
 
     def test_stable_accepts_full_version_heading(self):
         self.assertEqual(

@@ -9,7 +9,7 @@ import subprocess
 
 
 def build_version(root: Path, version: str, branch: str | None = None) -> str:
-    if not re.fullmatch(r"[0-9]{4}\.[0-9]+\.[0-9]+(?:-rc[0-9]+)?", version):
+    if not re.fullmatch(r"[0-9]{4}\.[0-9]+\.[0-9]+(?:-rc[0-9]+)?(?:-em[0-9]+)?", version):
         raise ValueError(f"Invalid version: {version}")
 
     def git(*args):

@@ -1,0 +1,67 @@
+name: EmberMesh release
+
+# Publishes the GFSK updaters EmberMesh pins, from a tag v<VERSION> whose VERSION ends in -em<N>.
+on:
+  push:
+    tags:
+      - "v*-em*"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: true
+          persist-credentials: false
+      - name: The tag must be VERSION's
+        run: |
+          set -euo pipefail
+          want="v$(tr -d '[:space:]' < VERSION)"
+          [ "$GITHUB_REF_NAME" = "$want" ] || { echo "::error::tag $GITHUB_REF_NAME, but VERSION says $want"; exit 1; }
+      - name: Install GCC 12.3.Rel1, intelhex and PyYAML
+        run: |
+          set -euo pipefail
+          curl --fail --silent --show-error --location --proto '=https' --retry 3 -o "$RUNNER_TEMP/gcc.tar.xz" \
+            https://developer.arm.com/-/media/Files/downloads/gnu/12.3.rel1/binrel/arm-gnu-toolchain-12.3.rel1-x86_64-arm-none-eabi.tar.xz
+          echo "12a2815644318ebcceaf84beabb665d0924b6e79e21048452c5331a56332b309  $RUNNER_TEMP/gcc.tar.xz" | sha256sum --check --strict
+          mkdir "$RUNNER_TEMP/gcc"
+          tar xf "$RUNNER_TEMP/gcc.tar.xz" -C "$RUNNER_TEMP/gcc" --strip-components=1
+          echo "$RUNNER_TEMP/gcc/bin" >> "$GITHUB_PATH"
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet intelhex==2.3.0 PyYAML==6.0.3
+          echo "$RUNNER_TEMP/venv/bin" >> "$GITHUB_PATH"
+      - name: Host tests
+        run: python3 -m unittest discover -s tests -p 'test_*.py'
+      - name: Build the updaters
+        run: scripts/embermesh-updaters.sh "$RUNNER_TEMP/updaters"
+      - name: Release notes
+        run: python3 scripts/release-notes.py --notes-file "$RUNNER_TEMP/updaters/release-notes.md"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: updaters
+          path: ${{ runner.temp }}/updaters
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Publish
+        run: |
+          set -euo pipefail
+          gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --name updaters --dir updaters
+          mv updaters/release-notes.md .
+          (cd updaters && sha256sum --check --strict SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag --latest=false \
+            --title "$GITHUB_REF_NAME" --notes-file release-notes.md updaters/*

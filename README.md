@@ -154,6 +154,8 @@ The root `VERSION` file holds the release version, in the form `YYYY.M.K` or `YY
 
 A skipped push still runs the host tests, but builds and publishes nothing. To publish another candidate, change `rc2` to `rc3`. To publish the final release, remove the `-rcN` suffix and merge to `master`.
 
+EmberMesh builds are separate: `VERSION` is the upstream release plus `-emN` (`2026.12.3-em1`), and pushing the tag `v<VERSION>` runs `embermesh-release.yml`. It builds the GFSK updaters of the boards EmberMesh supports, all three profiles, and publishes them with `SHA256SUMS`. The build is reproducible: `scripts/embermesh-updaters.sh <out dir>` makes the same bytes from the same source with GCC 12.3.Rel1.
+
 **Run workflow** (`workflow_dispatch`) skips these checks. It deletes any existing release with the computed tag, force-moves the tag to the current commit and publishes again. On `master` this replaces a published production release.
 
 The firmware label adds the `gdfu-` prefix, for example `gdfu-2026.11.1` or `gdfu-2026.11.1-rc2-a1b2c3d`. MeshCore firmware uses this prefix to recognise the bootloader. A dirty working tree adds `-dirty`; staged, unstaged and untracked files count, ignored build output does not. The numeric version stored for applications (`MK_BOOTLOADER_VERSION`) ignores the RC suffix.
