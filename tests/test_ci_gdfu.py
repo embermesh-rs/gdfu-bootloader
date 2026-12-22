@@ -72,6 +72,9 @@ assert not decide("master", "2026.11.1", ["v2026.11.1"])[0]
 assert not decide("master", "2026.11.1-rc2", [])[0]
 assert not decide("feature", "2026.11.1", [])[0]
 assert decide("master", "2026.11.1", ["v2026.11.1"], "workflow_dispatch")[0]
+# EmberMesh builds are published by embermesh-release.yml only.
+assert not decide("master", "2026.11.1-em1", [])[0]
+assert not decide("master", "2026.11.1-em1", [], "workflow_dispatch")[0]
 assert decide("dev", "2026.11.1-rc2", ["v2026.11.1-rc2-abc1234"], "workflow_dispatch")[0]
 assert jobs["build"]["if"] == "github.event_name == 'pull_request' || needs.set-matrix.outputs.publish == 'true'"
 assert jobs["release"]["if"] == "needs.set-matrix.outputs.publish == 'true'"
