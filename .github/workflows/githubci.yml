@@ -38,6 +38,9 @@ jobs:
           if [[ "$GDFU_BUILD_BRANCH" != dev && "$GDFU_BUILD_BRANCH" != master ]]; then
             echo "Releases are published from dev and master only."
             publish=false
+          elif [[ "$base" =~ -em[0-9]+$ ]]; then
+            echo "::notice::$base is an EmberMesh build; embermesh-release.yml publishes it from its tag."
+            publish=false
           elif [[ "$EVENT_NAME" == workflow_dispatch ]]; then
             # Manual run: force the build and replace any existing release.
             echo "Workflow dispatched manually: forcing build and release."
